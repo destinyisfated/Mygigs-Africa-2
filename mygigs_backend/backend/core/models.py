@@ -38,6 +38,13 @@ class ClerkUser(models.Model):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.email})"
+    @property
+    def is_authenticated(self):
+        return True
+
+    @property
+    def is_anonymous(self):
+        return False
 
 class Freelancer(models.Model):
 
@@ -48,7 +55,7 @@ class Freelancer(models.Model):
     name = models.CharField(max_length=255, help_text="The full name of the freelancer.", default="No username")
     profession = models.CharField(max_length=255, help_text="The freelancer's primary profession or job title.")
     bio = models.TextField(blank=True, help_text="A short biography or summary of the freelancer.")
-    clerk_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    clerk_id = models.OneToOneField(ClerkUser, on_delete=models.CASCADE, related_name='freelancer_profile', null=True, blank=True)
     
     # Profile details
     profile_image = models.ImageField(upload_to='freelancer_profiles/', blank=True, null=True, help_text="Profile picture for the freelancer.")
@@ -137,6 +144,6 @@ class Application(models.Model):
         unique_together = ['gig', 'applicant']
 
     def __str__(self):
-        return f"Application for {self.gig.title} by {self.applicant.username}"
+        return f"Application for {self.gig.title} by {self.applicant.email}"
 
    

@@ -5,18 +5,16 @@ from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework import status, permissions, parsers, serializers, viewsets, mixins, authentication
+from rest_framework import status, permissions,generics, parsers, serializers, viewsets, mixins, authentication
 import requests
-from rest_framework import parsers, serializers
 from requests.auth import HTTPBasicAuth
 from .models import MpesaTransaction, Gig, ClerkUser, Freelancer, Testimonial, Application
 from rest_framework.generics import ListAPIView, ListCreateAPIView
-from .serializers import ApplicationSerializer, MpesaTransactionSerializer, GigSerializer, FreelancerSerializer, TestimonialSerializer, ClerkUserSerializer
+from .serializers import ApplicationSerializer, MpesaTransactionSerializer, GigSerializer, FreelancerSerializer, TestimonialSerializer, ClerkUserSerializer,ApplicationSerializer
 import base64
 import json
 import os
-from rest_framework import generics
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.views.decorators.csrf import csrf_exempt
 from svix.webhooks import Webhook, WebhookVerificationError
 from django.http import HttpResponse, JsonResponse
@@ -26,8 +24,9 @@ from rest_framework.decorators import api_view, permission_classes, parser_class
 from rest_framework.parsers import MultiPartParser, FormParser
 from .auth import verify_clerk_token
 from rest_framework import exceptions
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.exceptions import AuthenticationFailed,PermissionDenied, ValidationError, NotFound
 from jose import jwt
+from .utils import get_clerk_id_from_token
 from jose.exceptions import ExpiredSignatureError, JWTError
 from rest_framework.authentication import BaseAuthentication
 
@@ -288,8 +287,40 @@ class MpesaTransactionStatusAPIView(APIView):
             print(f"Error checking transaction status for ID {checkout_request_id}: {e}")
             return Response({"status": "error", "message": "An internal server error occurred."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
+class FreelancerGigsView(generics.ListAPIView):
+    """
+    API view that returns gigs belonging to the logged-in freelancer.
+    """
+    serializer_class = GigSerializer
+    permission_classes = [permissions.AllowAny]  # Clerk handles auth via JWT
+
+    def get_queryset(self):
+        # Extract Clerk user ID from JWT
+        clerk_id = get_clerk_id_from_token(self.request)
+
+        # Find matching ClerkUser
+        try:
+            user = ClerkUser.objects.get(clerk_id=clerk_id)
+        except ClerkUser.DoesNotExist:
+            raise NotFound("Clerk user not found in database")
+
+        # Verify that user is a freelancer
+        if user.role != "freelancer":
+            raise PermissionDenied("You must be a freelancer to view gigs")
+
+        # Find freelancer profile linked to this ClerkUser
+        try:
+            freelancer = Freelancer.objects.get(clerk_id=user)
+        except Freelancer.DoesNotExist:
+            raise NotFound("Freelancer profile not found")
+
+        # Return gigs created by this freelancer
+        return Gig.objects.filter(creator=freelancer).order_by('-created_at')
+
 
 class GigListAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, *args, **kwargs):
         """
         Retrieves all Gig objects and returns them as a JSON list.
@@ -529,3 +560,87 @@ class UserGigViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         # Ensures that new gigs are automatically assigned to the creator
         serializer.save(poster=self.request.user)
+
+class ApplyForGigView(generics.CreateAPIView):
+    """
+    Allow a logged-in user to apply for a specific gig.
+    """
+    serializer_class = ApplicationSerializer
+    permission_classes = [permissions.AllowAny]  # Clerk handles JWT authentication
+
+    def create(self, request, *args, **kwargs):
+        clerk_id = get_clerk_id_from_token(request)
+
+        # Get the ClerkUser
+        try:
+            user = ClerkUser.objects.get(clerk_id=clerk_id)
+        except ClerkUser.DoesNotExist:
+            raise NotFound("User not found")
+
+        gig_id = request.data.get('gig')
+        if not gig_id:
+            raise ValidationError("Gig ID is required")
+
+        # Check that gig exists
+        try:
+            gig = Gig.objects.get(id=gig_id)
+        except Gig.DoesNotExist:
+            raise NotFound("Gig not found")
+
+        # Prevent multiple applications
+        if Application.objects.filter(gig=gig, applicant=user).exists():
+            raise ValidationError("You have already applied for this gig.")
+
+        cover_letter = request.data.get('cover_letter', '').strip()
+        if not cover_letter:
+            raise ValidationError("Cover letter is required.")
+
+        application = Application.objects.create(
+            gig=gig,
+            applicant=user,
+            cover_letter=cover_letter
+        )
+
+        serializer = self.get_serializer(application)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+class FreelancerApplicationsView(generics.ListAPIView):
+    """
+    Returns all applications made to gigs created by the logged-in freelancer.
+    """
+    serializer_class = ApplicationSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        clerk_id = get_clerk_id_from_token(self.request)
+
+        # Get the ClerkUser and verify they’re a freelancer
+        try:
+            user = ClerkUser.objects.get(clerk_id=clerk_id)
+        except ClerkUser.DoesNotExist:
+            raise NotFound("User not found")
+
+        if user.role != "freelancer":
+            raise ValidationError("Only freelancers can view gig applications")
+
+        try:
+            freelancer = Freelancer.objects.get(clerk_id=self.request.user.clerk_id)
+        except Freelancer.DoesNotExist:
+            raise NotFound("Freelancer profile not found")
+
+        # Filter applications to gigs owned by this freelancer
+        return Application.objects.filter(gig__creator=freelancer).select_related('gig', 'applicant').order_by('-applied_at')
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def user_role(request):
+    """
+    Returns the role of the authenticated user.
+    Example response: { "role": "freelancer" } or { "role": "client" }
+    """
+    print("🧠 AUTH USER:", request.user)
+    print("🧠 USER ROLE:", getattr(request.user, 'role', None))
+    print("🧠 IS AUTHENTICATED:", request.user.is_authenticated)
+
+    role = getattr(request.user, 'role', 'client')
+    return Response({"role": role})

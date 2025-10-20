@@ -130,14 +130,33 @@ export default function Dashboard() {
       }
       setLoading(true);
       try {
-        const token = await getToken({ template: "default" });
-        const res = await fetch("http://localhost:8000/core/gigs/", {
-          method: "GET",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${token}`,
-          },
-        });
+        // const token = await getToken({ template: "default" });
+        // const res = await fetch("http://localhost:8000/core/gigs/", {
+        //   method: "GET",
+        //   headers: {
+        //     "Content-Type": "application/json",
+        //     Authorization: `Bearer ${token}`,
+        //   },
+        // });
+        // example in Next.js frontend
+        const fetchGigs = async () => {
+          const token = await getToken({ template: "default" }); // Clerk JWT
+          const res = await fetch(`http://localhost:8000/core/freelancer/gigs/`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setGigs(data);
+          } else {
+            console.error("Failed to fetch gigs");
+          }
+        };
+
+        fetchGigs();
+      
+
         if (!res.ok) {
           if (res.status === 401)
             console.error("401 Unauthorized: check Clerk auth.");

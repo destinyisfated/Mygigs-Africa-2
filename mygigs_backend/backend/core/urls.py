@@ -25,5 +25,9 @@ urlpatterns = [
     path('freelancers-dashboard/', FreelancerDashboardAPIView.as_view(), name='dashboard_freelancer_list_create'),
     # The new API endpoint for the admin dashboard data
     path('dashboard-data/', DashboardDataAPIView.as_view(), name='dashboard_data'),
+    path('freelancer/gigs/', FreelancerGigsView.as_view(), name='freelancer-gigs'),
+    path('apply/', ApplyForGigView.as_view(), name='apply-for-gig'),
+    path('freelancer/applications/', FreelancerApplicationsView.as_view(), name='freelancer-applications'),
+    path("user/role/", user_role, name="user-role"),
 ]
     

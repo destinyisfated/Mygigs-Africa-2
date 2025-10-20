@@ -6,7 +6,7 @@ from .models import *
 admin.site.register(MpesaTransaction)
 
 class GigAdmin(admin.ModelAdmin):
-    list_display = ('title', 'description', 'image_tag', 'price')
+    list_display = ('title', 'description','creator', 'image_tag', 'price')
 
     def image_tag(self, obj):
         # This checks if the gig object has an associated image.
@@ -69,7 +69,7 @@ class ApplicationAdmin(admin.ModelAdmin):
     Admin configuration for the Application model, crucial for review.
     """
     # Fields to display in the list view
-    list_display = ('gig', 'applicant', 'status', 'applied_at', 'get_gig_creator')
+    list_display = ('gig', 'applicant', 'status', 'applied_at', 'cover_letter', 'get_gig_creator')
     
     # Fields to filter the list view by
     list_filter = ('status', 'applied_at', 'gig__creator')
@@ -92,6 +92,7 @@ class ApplicationAdmin(admin.ModelAdmin):
     @admin.display(description='Gig Creator')
     def get_gig_creator(self, obj):
         """Returns the full name and Clerk ID of the gig creator."""
-        return f"{obj.gig.creator.first_name} {obj.gig.creator.last_name} ({obj.gig.creator.clerk_id})"
+        # return f"{obj.gig.creator.bio} {obj.gig.creator.profession} ({obj.gig.creator.country})"
+        return f"{obj.gig.creator}"
     
     ordering = ('-applied_at',)

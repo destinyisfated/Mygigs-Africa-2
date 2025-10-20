@@ -27,7 +27,7 @@ SECRET_KEY = 'django-insecure-_k9-9pr5n@bh@25_nxz@1$v6qehyo2lis)uindv_ft&z=cp&$%
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '018ba433106f.ngrok-free.app']
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '87a540872a3e.ngrok-free.app']
 
 
 # Application definition
@@ -73,6 +73,15 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'backend.wsgi.application'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'core.auth.ClerkJWTAuthentication',
+    ],
+      'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
 
 
 # Database
@@ -131,7 +140,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # CORS settings for the Next.js frontend
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
-    
 
     # Add your production frontend URL here
 ]
@@ -164,3 +172,4 @@ CLERK_WEBHOOK_SECRET = config('CLERK_WEBHOOK_SECRET')
 
 CLERK_SECRET_KEY = config('CLERK_SECRET_KEY')
 CLERK_JWKS_URL = config('CLERK_JWKS_URL')
+CLERK_PUBLISHABLE_KEY ="pk_test_d2lyZWQtZmVycmV0LTk5LmNsZXJrLmFjY291bnRzLmRldiQ"

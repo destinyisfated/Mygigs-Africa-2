@@ -59,9 +59,15 @@ class ClerkUserNestedSerializer(serializers.ModelSerializer):
         read_only_fields = fields # Ensure these fields are only for display
 
 class ApplicationSerializer(serializers.ModelSerializer):
-    gig_title = serializers.CharField(source='gig.title', read_only=True)
+    gig_title = serializers.ReadOnlyField(source='gig.title')
+    applicant_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Application
-        fields = ['id', 'gig', 'gig_title', 'applicant_clerk_id', 'cover_letter', 'applied_at']
-        read_only_fields = ['id', 'applicant_clerk_id', 'applied_at', 'gig_title']
+        fields = ['id', 'gig', 'gig_title', 'applicant', 'applicant_name', 'cover_letter', 'status', 'applied_at']
+        read_only_fields = ['applicant', 'status', 'applied_at']
+
+    def get_applicant_name(self, obj):
+        return f"{obj.applicant.first_name} {obj.applicant.last_name}".strip() or obj.applicant.email
+        
+
