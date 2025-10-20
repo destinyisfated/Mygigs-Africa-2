@@ -29,5 +29,6 @@ urlpatterns = [
     path('apply/', ApplyForGigView.as_view(), name='apply-for-gig'),
     path('freelancer/applications/', FreelancerApplicationsView.as_view(), name='freelancer-applications'),
     path("user/role/", user_role, name="user-role"),
+    path("create-gig/", CreateGigAPIView.as_view(), name="create-gig"),
 ]
     

@@ -3,6 +3,8 @@ from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 import jwt
 from jwt import PyJWKClient
+from django.contrib.auth.models import AnonymousUser
+
 
 
 class ClerkUser:
@@ -27,28 +29,47 @@ class ClerkJWTAuthentication(BaseAuthentication):
         token = auth_header.split("Bearer ")[1]
 
         try:
+            # Fetch Clerk's public JWKs dynamically
             jwks_url = "https://wired-ferret-99.clerk.accounts.dev/.well-known/jwks.json"
             jwks_client = PyJWKClient(jwks_url)
             signing_key = jwks_client.get_signing_key_from_jwt(token).key
 
-            # Decode Clerk token
+            # Decode and verify the token
             payload = jwt.decode(
                 token,
                 signing_key,
                 algorithms=["RS256"],
                 issuer="https://wired-ferret-99.clerk.accounts.dev",
-                options={"verify_aud": False},
-                leeway=10,
+                options={"verify_aud": False}  # disables 'aud' check
             )
 
-            print("✅ Clerk token valid for:", payload.get("email"))
+            # ✅ Create a user-like object, not a dict
+            class ClerkUser(AnonymousUser):
+                def __init__(self, payload):
+                    super().__init__()
+                    self.id = payload.get("sub")
+                    self.email = payload.get("email")
+                    self.role = payload.get("role", "client")
 
-            # Return tuple (user, auth)
-            return (ClerkUser(payload), None)
+                @property
+                def is_authenticated(self):
+                    return True
+
+                def __str__(self):
+                    return f"ClerkUser<{self.email or self.id}>"
+
+            user = ClerkUser(payload)
+
+            print(f"✅ Clerk token valid for: {user.email}")
+            print(f"🧠 AUTH USER: {user}")
+            print(f"🧠 USER ROLE: {user.role}")
+            print(f"🧠 IS AUTHENTICATED: {user.is_authenticated}")
+
+            return (user, None)
 
         except Exception as e:
             print("❌ Clerk token validation failed:", e)
-            raise AuthenticationFailed("Invalid Clerk token")
+            raise AuthenticationFailed("Invalid Clerk token") 
 
 def verify_clerk_token(token):
     """

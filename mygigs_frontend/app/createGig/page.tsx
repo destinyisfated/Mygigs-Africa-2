@@ -8,7 +8,7 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { useUser } from "@clerk/nextjs";
+import { useUser,useAuth } from "@clerk/nextjs";
 
 const CreateGigPage = ({ onBack }) => {
   const [gigData, setGigData] = useState({
@@ -42,77 +42,85 @@ const CreateGigPage = ({ onBack }) => {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage(null);
+const { getToken } = useAuth(); // 👈 get token from Clerk
 
-    const requiredFields = [
-      "title",
-      "description",
-      "category",
-      "price",
-      "location",
-    ];
-    const missingFields = requiredFields.filter((field) => !gigData[field]);
+const handleSubmit = async (e) => {
+  e.preventDefault();
+  setLoading(true);
+  setMessage(null);
 
-    if (missingFields.length > 0 || !imageFile) {
+  const requiredFields = [
+    "title",
+    "description",
+    "category",
+    "price",
+    "location",
+  ];
+  const missingFields = requiredFields.filter((field) => !gigData[field]);
+
+  if (missingFields.length > 0 || !imageFile) {
+    setMessage({
+      type: "error",
+      text: "Please fill in all required fields and upload an image.",
+    });
+    setLoading(false);
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("title", gigData.title);
+  formData.append("description", gigData.description);
+  formData.append("category", gigData.category);
+  formData.append("price", gigData.price);
+  formData.append("location", gigData.location);
+  formData.append("image", imageFile);
+
+  try {
+    const token = await getToken(); // 👈 Retrieve Clerk token
+
+    const response = await fetch("http://localhost:8000/core/create-gig/", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`, // 👈 Send token to Django
+      },
+      body: formData,
+    });
+
+    if (response.ok) {
       setMessage({
-        type: "error",
-        text: "Please fill in all required fields and upload an image.",
+        type: "success",
+        text: "Gig created successfully! Redirecting...",
       });
-      setLoading(false);
-      return;
+      setGigData({
+        title: "",
+        description: "",
+        category: "",
+        price: "",
+        location: "",
+      });
+      setImageFile(null);
+      setImagePreview(null);
+      setShowPreview(false);
+
+      setTimeout(() => {
+        onBack();
+      }, 1500);
+    } else {
+      const errorData = await response.json();
+      const errorMessage = errorData.detail || "Failed to create gig.";
+      setMessage({ type: "error", text: errorMessage });
     }
+  } catch (error) {
+    console.error("Network error:", error);
+    setMessage({
+      type: "error",
+      text: "A network error occurred. Please try again.",
+    });
+  } finally {
+    setLoading(false);
+  }
+};
 
-    const formData = new FormData();
-    formData.append("title", gigData.title);
-    formData.append("description", gigData.description);
-    formData.append("category", gigData.category);
-    formData.append("price", gigData.price);
-    formData.append("location", gigData.location);
-    formData.append("image", imageFile);
-
-    try {
-      const response = await fetch("http://localhost:8000/core/gigs/", {
-        method: "POST",
-        body: formData,
-      });
-
-      if (response.ok) {
-        setMessage({
-          type: "success",
-          text: "Gig created successfully! Redirecting...",
-        });
-        setGigData({
-          title: "",
-          description: "",
-          category: "",
-          price: "",
-          location: "",
-        });
-        setImageFile(null);
-        setImagePreview(null);
-        setShowPreview(false);
-
-        setTimeout(() => {
-          onBack();
-        }, 1500);
-      } else {
-        const errorData = await response.json();
-        const errorMessage = errorData.detail || "Failed to create gig.";
-        setMessage({ type: "error", text: errorMessage });
-      }
-    } catch (error) {
-      console.error("Network error:", error);
-      setMessage({
-        type: "error",
-        text: "A network error occurred. Please try again.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const { isLoaded, isSignedIn, user } = useUser();
 

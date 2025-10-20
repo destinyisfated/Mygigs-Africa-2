@@ -29,6 +29,7 @@ from jose import jwt
 from .utils import get_clerk_id_from_token
 from jose.exceptions import ExpiredSignatureError, JWTError
 from rest_framework.authentication import BaseAuthentication
+from jwt import PyJWKClient 
 
 CLERK_JWKS_URL = "https://wired-ferret-99.clerk.accounts.dev/.well-known/jwks.json"
 CLERK_ISSUER = "https://wired-ferret-99.clerk.accounts.dev"
@@ -644,3 +645,174 @@ def user_role(request):
 
     role = getattr(request.user, 'role', 'client')
     return Response({"role": role})
+
+# class CreateGigAPIView(APIView):
+#     permission_classes = [permissions.IsAuthenticated]
+
+#     def post(self, request, *args, **kwargs):
+#         """
+#         Create a new gig for the logged-in freelancer.
+#         """
+#         try:
+#             # Find the logged-in freelancer using the Clerk user ID
+#             freelancer = Freelancer.objects.get(clerk_id=request.user.id)
+#         except Freelancer.DoesNotExist:
+#             return Response(
+#                 {"detail": "Freelancer profile not found."},
+#                 status=status.HTTP_404_NOT_FOUND
+#             )
+
+#         # Gather form data
+#         title = request.data.get("title")
+#         description = request.data.get("description")
+#         category = request.data.get("category")  # optional for now
+#         price = request.data.get("price")
+#         location = request.data.get("location")
+#         image = request.FILES.get("image")
+
+#         # Validate required fields
+#         if not all([title, description, price, location]):
+#             return Response(
+#                 {"detail": "All fields are required."},
+#                 status=status.HTTP_400_BAD_REQUEST
+#             )
+
+#         # Create the gig instance
+#         gig = Gig.objects.create(
+#             creator=freelancer,
+#             title=title,
+#             description=description,
+#             price=price,
+#             location=location,
+#             image=image
+#         )
+
+#         # If you later add category to the model, just include it here
+
+#         serializer = GigSerializer(gig)
+#         return Response(serializer.data, status=status.HTTP_201_CREATED)
+    
+# class CreateGigAPIView(generics.CreateAPIView):
+#     """
+#     API endpoint to create a new gig.
+#     Links the gig to the logged-in freelancer (if available)
+#     and supports image upload.
+#     """
+#     queryset = Gig.objects.all()
+#     serializer_class = GigSerializer
+#     parser_classes = [MultiPartParser, FormParser]
+#     permission_classes = [permissions.AllowAny]  # change to IsAuthenticated once Clerk auth is active
+
+#     def post(self, request, *args, **kwargs):
+#         try:
+#             # 🔹 Try to get user info from the request (Clerk JWT or mock user)
+#             user_data = getattr(request, "user", None)
+
+#             freelancer = None
+#             if user_data:
+#                 # if coming from ClerkJWTAuth (custom object or dict)
+#                 email = getattr(user_data, "email", None)
+#                 if not email and isinstance(user_data, dict):
+#                     email = user_data.get("email")
+
+#                 if email:
+#                     # Find the corresponding freelancer by email
+#                     freelancer = Freelancer.objects.filter(email=email).first()
+
+#             # 🔹 Validate serializer and save the gig
+#             data = request.data.copy()
+#             serializer = self.get_serializer(data=data)
+#             if serializer.is_valid():
+#                 gig = serializer.save(creator=freelancer)
+#                 return Response(GigSerializer(gig).data, status=status.HTTP_201_CREATED)
+            
+#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+#         except Exception as e:
+#             print("❌ Error creating gig:", str(e))
+#             return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+class CreateGigAPIView(generics.CreateAPIView):
+    queryset = Gig.objects.all()
+    serializer_class = GigSerializer
+    parser_classes = [MultiPartParser, FormParser]
+    permission_classes = [permissions.AllowAny]  # use IsAuthenticated later
+
+    def get_clerk_user_from_token(self, request):
+        """
+        Extract Clerk user data from the JWT.
+        Returns the ClerkUser instance or None.
+        """
+        auth_header = request.headers.get("Authorization")
+        if not auth_header or not auth_header.startswith("Bearer "):
+            return None
+
+        token = auth_header.split("Bearer ")[1]
+
+        try:
+            jwks_url = "https://wired-ferret-99.clerk.accounts.dev/.well-known/jwks.json"
+            jwks_client = PyJWKClient(jwks_url)
+            signing_key = jwks_client.get_signing_key_from_jwt(token).key
+
+            payload = jwt.decode(
+                token,
+                signing_key,
+                algorithms=["RS256"],
+                issuer="https://wired-ferret-99.clerk.accounts.dev",
+                options={"verify_aud": False},
+            )
+
+            clerk_id = payload.get("sub")
+            email = payload.get("email")
+            first_name = payload.get("first_name", "")
+            last_name = payload.get("last_name", "")
+            role = payload.get("role", "freelancer")
+
+            # Ensure ClerkUser exists or create one
+            clerk_user, _ = ClerkUser.objects.get_or_create(
+                clerk_id=clerk_id,
+                defaults={
+                    "email": email,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "role": role,
+                },
+            )
+
+            return clerk_user
+
+        except Exception as e:
+            print("❌ Clerk token decode failed:", e)
+            return None
+
+    def perform_create(self, serializer):
+        """
+        Automatically assign the logged-in freelancer as the creator.
+        """
+        request = self.request
+        clerk_user = self.get_clerk_user_from_token(request)
+
+        if clerk_user:
+            freelancer, _ = Freelancer.objects.get_or_create(
+                clerk_id=clerk_user,
+                defaults={
+                    "name": f"{clerk_user.first_name} {clerk_user.last_name}".strip() or "Unnamed Freelancer",
+                    "profession": "Freelancer",
+                    "years_of_experience": "0",
+                    "skills": "",
+                    "availability": "Available",
+                },
+            )
+            print(f"✅ Gig will be created by freelancer: {freelancer.name}")
+            serializer.save(creator=freelancer)
+        else:
+            print("❌ No Clerk user found, saving without creator")
+            serializer.save(creator=None)
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        if serializer.is_valid():
+            self.perform_create(serializer)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
