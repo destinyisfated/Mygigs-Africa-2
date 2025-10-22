@@ -1,5 +1,7 @@
 # Create your views here.
 from datetime import datetime
+
+from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
 from django.conf import settings
@@ -35,44 +37,46 @@ CLERK_JWKS_URL = "https://wired-ferret-99.clerk.accounts.dev/.well-known/jwks.js
 CLERK_ISSUER = "https://wired-ferret-99.clerk.accounts.dev"
 # Get your Clerk Webhook Signing Secret from environment variables
 
-class ClerkJWTAuthentication(BaseAuthentication):
-    def authenticate(self, request):
-        auth_header = request.headers.get("Authorization")
+# class ClerkJWTAuthentication(BaseAuthentication):
+#     def authenticate(self, request):
+#         auth_header = request.headers.get("Authorization")
 
-        if not auth_header or not auth_header.startswith("Bearer "):
-            return None
+#         if not auth_header or not auth_header.startswith("Bearer "):
+#             return None
 
-        token = auth_header.split(" ")[1]
-        try:
-            jwks = requests.get(CLERK_JWKS_URL).json()
-            unverified_header = jwt.get_unverified_header(token)
-            key = next(
-                (k for k in jwks["keys"] if k["kid"] == unverified_header["kid"]),
-                None,
-            )
-            if not key:
-                raise exceptions.AuthenticationFailed("Invalid Clerk token")
+#         token = auth_header.split(" ")[1]
+#         try:
+#             jwks = requests.get(CLERK_JWKS_URL).json()
+#             unverified_header = jwt.get_unverified_header(token)
+#             key = next(
+#                 (k for k in jwks["keys"] if k["kid"] == unverified_header["kid"]),
+#                 None,
+#             )
+#             if not key:
+#                 raise exceptions.AuthenticationFailed("Invalid Clerk token")
 
-            payload = jwt.decode(
-                token,
-                key,
-                algorithms=["RS256"],
-                audience=None,
-                issuer=CLERK_ISSUER,
-            )
-        except ExpiredSignatureError:
-            raise exceptions.AuthenticationFailed("Expired Clerk token")
-        except JWTError:
-            raise exceptions.AuthenticationFailed("Invalid Clerk token")
+#             payload = jwt.decode(
+#                 token,
+#                 key,
+#                 algorithms=["RS256"],
+#                 audience=None,
+#                 issuer=CLERK_ISSUER,
+#             )
+#         except ExpiredSignatureError:
+#             raise exceptions.AuthenticationFailed("Expired Clerk token")
+#         except JWTError:
+#             raise exceptions.AuthenticationFailed("Invalid Clerk token")
 
-        # Return user info (no DB user required)
-        return (payload, None)
+#         # Return user info (no DB user required)
+#         return (payload, None)
     
     
 def get_access_token():
     """
     Fetches a new M-Pesa API access token using the consumer key and secret.
     """
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     try:
         consumer_key = settings.CONSUMER_KEY
         consumer_secret = settings.CONSUMER_SECRET
@@ -101,6 +105,9 @@ def get_access_token():
         return None
 
 class MpesaSTKPushAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
+
     def post(self, request, *args, **kwargs):
         # 1. First, get a new access token
         access_token = get_access_token()
@@ -184,6 +191,8 @@ class MpesaSTKPushAPIView(APIView):
             )
 
 class MpesaCallbackAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def post(self, request, *args, **kwargs):
         callback_data = request.data.get('Body', {}).get('stkCallback', {})
         merchant_request_id = callback_data.get('MerchantRequestID')
@@ -262,10 +271,14 @@ class MpesaTransactionListAPIView(ListAPIView):
     """
     API view to list all M-Pesa transactions.
     """
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     queryset = MpesaTransaction.objects.all().order_by('-created_at')
     serializer_class = MpesaTransactionSerializer
 
 class MpesaTransactionStatusAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, checkout_request_id, *args, **kwargs):
         try:
             # Find the transaction by its CheckoutRequestID
@@ -292,8 +305,9 @@ class FreelancerGigsView(generics.ListAPIView):
     """
     API view that returns gigs belonging to the logged-in freelancer.
     """
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
     serializer_class = GigSerializer
-    permission_classes = [permissions.AllowAny]  # Clerk handles auth via JWT
+    permission_classes = [AllowAny]  # Clerk handles auth via JWT
 
     def get_queryset(self):
         # Extract Clerk user ID from JWT
@@ -331,6 +345,8 @@ class GigListAPIView(APIView):
         return Response(serializer.data, status=status.HTTP_200_OK)
 
 class ClerkUserListAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, *args, **kwargs):
         """
         Retrieves all ClerkUser objects and returns them as a JSON list.
@@ -431,6 +447,8 @@ def update_clerk_role_to_freelancer(clerk_id):
 
 # Create a list view for Freelancer model
 class FreelancerListAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, format=None):
         freelancers = Freelancer.objects.all()
         serializer = FreelancerSerializer(freelancers, many=True)
@@ -458,6 +476,8 @@ class DashboardDataAPIView(APIView):
     """
     API view to fetch all data required for the admin dashboard in a single call.
     """
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, *args, **kwargs) -> Response:
         try:
             # Fetch all data from the database
@@ -490,36 +510,38 @@ class DashboardDataAPIView(APIView):
             return Response(
                 {"error": "An internal server error occurred while fetching dashboard data."},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+        
             )
-class FreelancerDashboardAPIView(APIView):
-    """
-    API view to fetch all data required for the freelancer dashboard in a single call.
-    """
-    def get(self, request, *args, **kwargs) -> Response:
-        try:
-            # Fetch all data from the database
-            gigs = Gig.objects.filter(creator=request.user.freelancer).all()
-            applications = Application.objects.filter(gig__creator=request.user.freelancer).all()
+# class FreelancerDashboardAPIView(APIView):
+#     """
+#     API view to fetch all data required for the freelancer dashboard in a single call.
+#     """
+#     def get(self, request, *args, **kwargs) -> Response:
+#         try:
+#             # Fetch all data from the database
+#             gigs = Gig.objects.filter(creator=request.user.freelancer).all()
+#             applications = Application.objects.filter(gig__creator=request.user.freelancer).all()
            
             
-            # Serialize the data
-            gigs_data = GigSerializer(gigs, many=True).data
-            applications_data = ApplicationSerializer(applications, many=True).data
+#             # Serialize the data
+#             gigs_data = GigSerializer(gigs, many=True).data
+#             applications_data = ApplicationSerializer(applications, many=True).data
           
-            # Combine into a single JSON response
-            dashboard_data = {
-                'gigs': gigs_data,
-                'applications': applications_data,
-            }
+#             # Combine into a single JSON response
+#             dashboard_data = {
+#                 'gigs': gigs_data,
+#                 'applications': applications_data,
+#             }
 
-            return Response(dashboard_data, status=status.HTTP_200_OK)
+#             return Response(dashboard_data, status=status.HTTP_200_OK)
         
-        except Exception as e:
-            print(f"Error fetching dashboard data: {e}")
-            return Response(
-                {"error": "An internal server error occurred while fetching dashboard data."},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
-            )
+#         except Exception as e:
+#             print(f"Error fetching dashboard data: {e}")
+#             return Response(
+#                 {"error": "An internal server error occurred while fetching dashboard data."},
+#                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
+#             )
+
 
 class GigListCreateView(generics.ListCreateAPIView):
     queryset = Gig.objects.all()
@@ -639,105 +661,22 @@ def user_role(request):
     Returns the role of the authenticated user.
     Example response: { "role": "freelancer" } or { "role": "client" }
     """
+    
     print("🧠 AUTH USER:", request.user)
     print("🧠 USER ROLE:", getattr(request.user, 'role', None))
     print("🧠 IS AUTHENTICATED:", request.user.is_authenticated)
 
-    role = getattr(request.user, 'role', 'client')
+    role = getattr(request.user, 'role', 'User')  # Default to 'User' if no role set
     return Response({"role": role})
 
-# class CreateGigAPIView(APIView):
-#     permission_classes = [permissions.IsAuthenticated]
-
-#     def post(self, request, *args, **kwargs):
-#         """
-#         Create a new gig for the logged-in freelancer.
-#         """
-#         try:
-#             # Find the logged-in freelancer using the Clerk user ID
-#             freelancer = Freelancer.objects.get(clerk_id=request.user.id)
-#         except Freelancer.DoesNotExist:
-#             return Response(
-#                 {"detail": "Freelancer profile not found."},
-#                 status=status.HTTP_404_NOT_FOUND
-#             )
-
-#         # Gather form data
-#         title = request.data.get("title")
-#         description = request.data.get("description")
-#         category = request.data.get("category")  # optional for now
-#         price = request.data.get("price")
-#         location = request.data.get("location")
-#         image = request.FILES.get("image")
-
-#         # Validate required fields
-#         if not all([title, description, price, location]):
-#             return Response(
-#                 {"detail": "All fields are required."},
-#                 status=status.HTTP_400_BAD_REQUEST
-#             )
-
-#         # Create the gig instance
-#         gig = Gig.objects.create(
-#             creator=freelancer,
-#             title=title,
-#             description=description,
-#             price=price,
-#             location=location,
-#             image=image
-#         )
-
-#         # If you later add category to the model, just include it here
-
-#         serializer = GigSerializer(gig)
-#         return Response(serializer.data, status=status.HTTP_201_CREATED)
-    
-# class CreateGigAPIView(generics.CreateAPIView):
-#     """
-#     API endpoint to create a new gig.
-#     Links the gig to the logged-in freelancer (if available)
-#     and supports image upload.
-#     """
-#     queryset = Gig.objects.all()
-#     serializer_class = GigSerializer
-#     parser_classes = [MultiPartParser, FormParser]
-#     permission_classes = [permissions.AllowAny]  # change to IsAuthenticated once Clerk auth is active
-
-#     def post(self, request, *args, **kwargs):
-#         try:
-#             # 🔹 Try to get user info from the request (Clerk JWT or mock user)
-#             user_data = getattr(request, "user", None)
-
-#             freelancer = None
-#             if user_data:
-#                 # if coming from ClerkJWTAuth (custom object or dict)
-#                 email = getattr(user_data, "email", None)
-#                 if not email and isinstance(user_data, dict):
-#                     email = user_data.get("email")
-
-#                 if email:
-#                     # Find the corresponding freelancer by email
-#                     freelancer = Freelancer.objects.filter(email=email).first()
-
-#             # 🔹 Validate serializer and save the gig
-#             data = request.data.copy()
-#             serializer = self.get_serializer(data=data)
-#             if serializer.is_valid():
-#                 gig = serializer.save(creator=freelancer)
-#                 return Response(GigSerializer(gig).data, status=status.HTTP_201_CREATED)
-            
-#             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-#         except Exception as e:
-#             print("❌ Error creating gig:", str(e))
-#             return Response({"detail": str(e)}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 class CreateGigAPIView(generics.CreateAPIView):
     queryset = Gig.objects.all()
     serializer_class = GigSerializer
     parser_classes = [MultiPartParser, FormParser]
-    permission_classes = [permissions.AllowAny]  # use IsAuthenticated later
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]  # use IsAuthenticated later
 
     def get_clerk_user_from_token(self, request):
         """
@@ -816,3 +755,96 @@ class CreateGigAPIView(generics.CreateAPIView):
             self.perform_create(serializer)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    
+class FreelancerGigsListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+
+
+    def get(self, request):
+        """
+        Fetch all gigs belonging to the currently authenticated freelancer.
+        """
+        user = request.user
+
+        # Debug logs to help trace issues
+        print("🧠 AUTH USER:", user)
+        print("🧠 USER TYPE:", type(user))
+        print("🧠 IS AUTHENTICATED:", getattr(user, 'is_authenticated', False))
+        print("🧠 CLERK ID:", getattr(user, 'clerk_id', None))
+
+        try:
+            # Try to find the Freelancer linked to this ClerkUser
+            freelancer = Freelancer.objects.filter(clerk_id__clerk_id=user.clerk_id).first()
+
+            if not freelancer:
+                print("❌ No freelancer profile found for this ClerkUser.")
+                return Response(
+                    {"detail": "No freelancer profile found for this user."},
+                    status=status.HTTP_403_FORBIDDEN
+                )
+
+            # Get all gigs for this freelancer
+            gigs = Gig.objects.filter(creator=freelancer).order_by('-created_at')
+            serializer = GigSerializer(gigs, many=True)
+
+            print(f"✅ Found {len(gigs)} gigs for freelancer {freelancer.name}")
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        except Exception as e:
+            print("❌ Error fetching freelancer gigs:", e)
+            return Response(
+                {"detail": str(e)},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+        
+class FreelancerGigUpdateAPIView(APIView):
+    """Allow freelancers to update their own gigs, including the image."""
+    # authentication_classes = [ClerkJWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def put(self, request, pk):
+        clerk_id = request.user.id
+        clerk_user = get_object_or_404(ClerkUser, clerk_id=clerk_id)
+        freelancer = get_object_or_404(Freelancer, clerk_id=clerk_user)
+
+        gig = get_object_or_404(Gig, pk=pk)
+
+        # ✅ Ensure the logged-in freelancer owns this gig
+        if gig.creator != freelancer:
+            return Response({"detail": "You are not authorized to edit this gig."}, status=status.HTTP_403_FORBIDDEN)
+
+        # ✅ Handle form-data (for image uploads)
+        data = request.data.copy()
+        if "image" in request.FILES:
+            data["image"] = request.FILES["image"]
+
+        serializer = GigSerializer(gig, data=data, partial=True)
+
+        if serializer.is_valid():
+            serializer.save()
+            print(f"✅ Gig '{gig.title}' updated by {freelancer.name}")
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        print("❌ Gig update failed:", serializer.errors)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+class FreelancerGigDeleteAPIView(APIView):
+    """Allow freelancers to delete only their own gigs."""
+    # authentication_classes = [ClerkJWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, pk):
+        clerk_id = request.user.id
+        clerk_user = get_object_or_404(ClerkUser, clerk_id=clerk_id)
+        freelancer = get_object_or_404(Freelancer, clerk_id=clerk_user)
+
+        gig = get_object_or_404(Gig, pk=pk)
+
+        # ✅ Verify ownership
+        if gig.creator != freelancer:
+            return Response({"detail": "You are not authorized to delete this gig."}, status=status.HTTP_403_FORBIDDEN)
+
+        gig.delete()
+        print(f"🗑️ Gig '{gig.title}' deleted by {freelancer.name}")
+        return Response({"detail": "Gig deleted successfully."}, status=status.HTTP_204_NO_CONTENT)

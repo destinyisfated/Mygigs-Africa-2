@@ -22,7 +22,7 @@ urlpatterns = [
     path('transactions/', MpesaTransactionListAPIView.as_view(), name='transaction_list'),
     path('clerk-users/', ClerkUserListAPIView.as_view(), name='clerk_user_list'),
     # APIView-based endpoints for freelancer dashboard
-    path('freelancers-dashboard/', FreelancerDashboardAPIView.as_view(), name='dashboard_freelancer_list_create'),
+    # path('freelancers-dashboard/', FreelancerDashboardAPIView.as_view(), name='dashboard_freelancer_list_create'),
     # The new API endpoint for the admin dashboard data
     path('dashboard-data/', DashboardDataAPIView.as_view(), name='dashboard_data'),
     path('freelancer/gigs/', FreelancerGigsView.as_view(), name='freelancer-gigs'),
@@ -30,5 +30,8 @@ urlpatterns = [
     path('freelancer/applications/', FreelancerApplicationsView.as_view(), name='freelancer-applications'),
     path("user/role/", user_role, name="user-role"),
     path("create-gig/", CreateGigAPIView.as_view(), name="create-gig"),
+    path('freelancer/gigs/', FreelancerGigsListAPIView.as_view(), name='freelancer-gigs'),
+    path('freelancer/gig/<int:pk>/update/', FreelancerGigUpdateAPIView.as_view(), name='freelancer-gig-update'),
+    path('freelancer/gig/<int:pk>/delete/', FreelancerGigDeleteAPIView.as_view(), name='freelancer-gig-delete'),
 ]
     

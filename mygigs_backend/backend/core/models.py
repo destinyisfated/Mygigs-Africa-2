@@ -85,7 +85,6 @@ class Gig(models.Model):
     """
     A Django model to represent a single gig listing.
     """
-
     # The creator is a ForeignKey to the ClerkUser model. to establish a relationship between gigs and the  freelancer.
     creator = models.ForeignKey(Freelancer, on_delete=models.CASCADE, related_name='gigs', null=True, blank=True)
     
