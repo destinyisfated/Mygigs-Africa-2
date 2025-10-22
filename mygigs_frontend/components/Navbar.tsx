@@ -44,7 +44,7 @@ export function Navbar() {
       transition={{ duration: 0.6, ease: "easeOut" }}
       className="sticky top-0 z-50 w-full backdrop-blur-xl bg-white/40 shadow-lg"
     >
-      <div className="container flex h-16 items-center justify-between px-4 md:px-8">
+      <div className="container flex h-14 items-center justify-between px-4 md:px-8">
         {/* Logo */}
         <Link href="/" className="flex items-center space-x-2">
           <Briefcase className="h-6 w-6 text-gray-900" />
