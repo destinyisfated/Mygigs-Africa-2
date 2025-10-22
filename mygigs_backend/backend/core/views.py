@@ -193,6 +193,8 @@ class MpesaSTKPushAPIView(APIView):
 class MpesaCallbackAPIView(APIView):
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def post(self, request, *args, **kwargs):
         callback_data = request.data.get('Body', {}).get('stkCallback', {})
         merchant_request_id = callback_data.get('MerchantRequestID')
@@ -273,10 +275,14 @@ class MpesaTransactionListAPIView(ListAPIView):
     """
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     queryset = MpesaTransaction.objects.all().order_by('-created_at')
     serializer_class = MpesaTransactionSerializer
 
 class MpesaTransactionStatusAPIView(APIView):
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
     def get(self, request, checkout_request_id, *args, **kwargs):
@@ -347,10 +353,13 @@ class GigListAPIView(APIView):
 class ClerkUserListAPIView(APIView):
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, *args, **kwargs):
         """
         Retrieves all ClerkUser objects and returns them as a JSON list.
         """
+        
         users = ClerkUser.objects.all()
         serializer = ClerkUserSerializer(users, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -449,6 +458,8 @@ def update_clerk_role_to_freelancer(clerk_id):
 class FreelancerListAPIView(APIView):
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     def get(self, request, format=None):
         freelancers = Freelancer.objects.all()
         serializer = FreelancerSerializer(freelancers, many=True)
@@ -476,6 +487,8 @@ class DashboardDataAPIView(APIView):
     """
     API view to fetch all data required for the admin dashboard in a single call.
     """
+    authentication_classes = []  # ✅ Disable Clerk auth for this view
+    permission_classes = [AllowAny]
     authentication_classes = []  # ✅ Disable Clerk auth for this view
     permission_classes = [AllowAny]
     def get(self, request, *args, **kwargs) -> Response:

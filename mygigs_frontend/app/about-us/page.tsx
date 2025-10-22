@@ -1,5 +1,6 @@
 "use client";
 
+import CreateGigModal from "@/components/CreateGigModal";
 import JoinModal from "@/components/JoinModal";
 import { motion } from "framer-motion";
 import { Users, Globe2, Target, Rocket, Linkedin } from "lucide-react";
